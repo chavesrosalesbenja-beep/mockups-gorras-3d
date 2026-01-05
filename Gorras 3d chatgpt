@@ -1,0 +1,152 @@
+import React, { useRef, useState } from "react";
+import * as THREE from "three";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { OrbitControls } from "@react-three/drei";
+
+// ====== MATERIAL BORDADO PREMIUM ======
+const EmbroideryMaterial = (texture) =>
+  new THREE.MeshStandardMaterial({
+    map: texture,
+    transparent: true,
+    roughness: 0.9,
+    metalness: 0.05,
+    normalScale: new THREE.Vector2(0.4, 0.4)
+  });
+
+// ====== MODELO NEW ERA PREMIUM ======
+function PremiumCap({ colorTop, colorBrim, logos, settings }) {
+  const ref = useRef();
+
+  useFrame(() => {
+    ref.current.rotation.y += 0.0015;
+  });
+
+  return (
+    <group ref={ref}>
+      {/* Copa */}
+      <mesh>
+        <sphereGeometry args={[1, 80, 80, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <meshStandardMaterial color={colorTop} roughness={0.7} />
+      </mesh>
+
+      {/* Visera */}
+      <mesh position={[0, -0.45, 0.95]} rotation={[-0.32, 0, 0]}>
+        <boxGeometry args={[1.75, 0.14, 0.7]} />
+        <meshStandardMaterial color={colorBrim} roughness={0.65} />
+      </mesh>
+
+      {/* Logos */}
+      {logos.front && (
+        <mesh position={[0, settings.frontY, 0.9]} scale={settings.frontScale}>
+          <planeGeometry />
+          {EmbroideryMaterial(logos.front)}
+        </mesh>
+      )}
+
+      {logos.side && (
+        <mesh position={[0.95, 0.15, 0]} rotation={[0, -Math.PI / 2, 0]} scale={settings.sideScale}>
+          <planeGeometry />
+          {EmbroideryMaterial(logos.side)}
+        </mesh>
+      )}
+
+      {logos.back && (
+        <mesh position={[0, 0.15, -0.95]} rotation={[0, Math.PI, 0]} scale={settings.backScale}>
+          <planeGeometry />
+          {EmbroideryMaterial(logos.back)}
+        </mesh>
+      )}
+    </group>
+  );
+}
+
+// ====== EXPORTADOR HD ======
+function Exporter({ trigger }) {
+  const { gl, scene, camera } = useThree();
+  if (trigger) {
+    gl.render(scene, camera);
+    const a = document.createElement("a");
+    a.download = "mockup-premium.png";
+    a.href = gl.domElement.toDataURL("image/png");
+    a.click();
+  }
+  return null;
+}
+
+export default function App() {
+  const [topColor, setTopColor] = useState("#000000");
+  const [brimColor, setBrimColor] = useState("#111111");
+  const [logos, setLogos] = useState({ front: null, side: null, back: null });
+  const [exportImg, setExportImg] = useState(false);
+
+  const [settings, setSettings] = useState({
+    frontScale: [0.45, 0.45, 1],
+    sideScale: [0.28, 0.28, 1],
+    backScale: [0.28, 0.28, 1],
+    frontY: 0.32
+  });
+
+  const loadLogo = (file, key) => {
+    const url = URL.createObjectURL(file);
+    new THREE.TextureLoader().load(url, (tex) => {
+      tex.flipY = false;
+      setLogos((l) => ({ ...l, [key]: tex }));
+    });
+  };
+
+  return (
+    <div className="flex h-screen bg-gray-100">
+      {/* PANEL PREMIUM */}
+      <div className="w-96 p-5 bg-white shadow-2xl space-y-3">
+        <h1 className="text-xl font-bold">New Era 59FIFTY · Premium Mockup</h1>
+
+        <label>Color copa</label>
+        <input type="color" value={topColor} onChange={(e) => setTopColor(e.target.value)} />
+
+        <label>Color visera</label>
+        <input type="color" value={brimColor} onChange={(e) => setBrimColor(e.target.value)} />
+
+        <label>Logo frontal (bordado)</label>
+        <input type="file" onChange={(e) => loadLogo(e.target.files[0], "front")} />
+
+        <label>Logo lateral</label>
+        <input type="file" onChange={(e) => loadLogo(e.target.files[0], "side")} />
+
+        <label>Logo trasero</label>
+        <input type="file" onChange={(e) => loadLogo(e.target.files[0], "back")} />
+
+        <label>Tamaño logo frontal</label>
+        <input type="range" min="0.3" max="0.6" step="0.02" defaultValue="0.45"
+          onChange={(e) => setSettings(s => ({ ...s, frontScale: [e.target.value, e.target.value, 1] }))} />
+
+        <label>Altura logo frontal</label>
+        <input type="range" min="0.2" max="0.5" step="0.02" defaultValue="0.32"
+          onChange={(e) => setSettings(s => ({ ...s, frontY: parseFloat(e.target.value) }))} />
+
+        <button
+          onClick={() => { setExportImg(true); setTimeout(() => setExportImg(false), 100); }}
+          className="bg-black text-white p-3 rounded-xl font-semibold">
+          Descargar Mockup HD
+        </button>
+
+        <p className="text-xs text-gray-500">Marca premium · Bordado realista · Catálogo listo</p>
+      </div>
+
+      {/* VISOR */}
+      <div className="flex-1">
+        <Canvas camera={{ position: [0, 1.7, 3.2] }}>
+          <ambientLight intensity={0.9} />
+          <directionalLight position={[6, 6, 6]} intensity={1.1} />
+          <PremiumCap
+            colorTop={topColor}
+            colorBrim={brimColor}
+            logos={logos}
+            settings={settings}
+          />
+          <OrbitControls enableZoom />
+          <Exporter trigger={exportImg} />
+        </Canvas>
+      </div>
+    </div>
+  );
+}
